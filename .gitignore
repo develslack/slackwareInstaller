@@ -1,0 +1,5 @@
+build/.moc/*
+build/.obj/*
+build/.qmake.stash
+build/Makefile
+git_init.sh

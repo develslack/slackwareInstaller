@@ -1,0 +1,69 @@
+#pragma once
+
+#include "PackageTypes.h"
+#include <QString>
+#include <QStringList>
+#include <QVector>
+
+enum class SystemProfile {
+    Workstation,
+    Server,
+    PowerStation
+};
+
+struct InstallContext {
+    // 1. Hardware y entorno detectado en el arranque
+    bool isUefi = false;
+    bool isRoot = false;
+    QString displayBackend;
+    QString displayConnector;
+    QString screenResolution;
+    QString minResolution;
+    QString maxResolution;
+    double displayScaleFactor = 1.0;
+    int inputDevicesCount = 0;
+    QStringList detectedDisks;
+    QStringList detectedInterfaces;
+
+    // 2. Regionalización
+    QString language = QStringLiteral("es_ES");
+    QString keymap = QStringLiteral("es");
+
+    // 3. Red y repositorio
+    QString networkInterface;
+    bool useDhcp = true;
+    QString staticIp;
+    QString netmask;
+    QString gateway;
+    QString dns;
+    QString slackwareVersion = QStringLiteral("slackware64-15.0");
+    QString mirrorUrl = QStringLiteral("https://mirrors.slackware.com/slackware/slackware64-15.0/");
+    QVector<SlackPackageInfo> packageCatalog;
+
+    // 4. Almacenamiento
+    QString targetDisk;
+    bool autoPartition = true;
+    QString rootFilesystem = QStringLiteral("ext4");
+    bool createSwap = true;
+    QString efiPartition;
+    QString rootPartition;
+    QString swapPartition;
+
+    // 5. Perfil y paquetes
+    SystemProfile profile = SystemProfile::Workstation;
+    QString desktopEnvironment = QStringLiteral("kde"); // "kde", "xfce", "none"
+    QStringList selectedSeries;
+
+    // 6. Usuarios y configuración final
+    QString hostname = QStringLiteral("slackbox");
+    QString timezone = QStringLiteral("America/Argentina/Buenos_Aires");
+    QString rootPassword;
+    QString username;
+    QString userFullName;
+    QString userPassword;
+    bool enableSudo = true;
+
+    void reset();
+    QString profileDisplayName() const;
+    QStringList defaultSeriesForProfile() const;
+};
