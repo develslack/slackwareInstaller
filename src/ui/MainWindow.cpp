@@ -1,8 +1,11 @@
 #include "MainWindow.h"
+#include "core/ConfigStorage.h"
 #include "core/DisplayManager.h"
 #include "modules/IInstallerModule.h"
-#include "modules/WelcomeModule.h"
 #include "modules/NetworkModule.h"
+#include "modules/SummaryModule.h"
+#include "modules/WelcomeModule.h"
+#include "modules/UserModule.h"
 
 #include <QApplication>
 #include <QFrame>
@@ -24,11 +27,11 @@ MainWindow::MainWindow(QWidget* parent)
     // Registro secuencial de módulos del asistente
     registerModule(new WelcomeModule(this));
     registerModule(new NetworkModule(this));
-    // Siguientes módulos a integrar:
-    // registerModule(new NetworkModule(this));
+    // Siguientes módulos a integrar antes del resumen:
     // registerModule(new DiskModule(this));
     // registerModule(new ProfileModule(this));
-    // registerModule(new UserModule(this));
+    registerModule(new UserModule(this));
+    registerModule(new SummaryModule(this));
     // registerModule(new InstallModule(this));
 
     if (!m_modules.isEmpty()) {
@@ -106,6 +109,10 @@ void MainWindow::setupUi() {
     m_cancelBtn = new QPushButton(QStringLiteral("Salir"), navBar);
     m_cancelBtn->setObjectName(QStringLiteral("secondaryButton"));
 
+    m_configStatusLabel = new QLabel(
+        QStringLiteral("Configuración: pendiente de guardar"), navBar);
+    m_configStatusLabel->setObjectName(QStringLiteral("configStatusLabel"));
+
     m_backBtn = new QPushButton(QStringLiteral("Atrás"), navBar);
     m_backBtn->setObjectName(QStringLiteral("secondaryButton"));
 
@@ -113,6 +120,8 @@ void MainWindow::setupUi() {
     m_nextBtn->setObjectName(QStringLiteral("primaryButton"));
 
     m_navLayout->addWidget(m_cancelBtn);
+    m_navLayout->addSpacing(12);
+    m_navLayout->addWidget(m_configStatusLabel);
     m_navLayout->addStretch();
     m_navLayout->addWidget(m_backBtn);
     m_navLayout->addWidget(m_nextBtn);
@@ -133,6 +142,7 @@ void MainWindow::setInitialContext(const InstallContext& context) {
     m_context = context;
     if (m_currentIndex >= 0 && m_currentIndex < m_modules.size()) {
         m_modules[m_currentIndex]->onEnter(&m_context);
+        m_nextBtn->setEnabled(m_modules[m_currentIndex]->isComplete());
     }
 }
 
@@ -216,6 +226,12 @@ void MainWindow::registerModule(IInstallerModule* module) {
     m_modules.append(module);
     m_stack->addWidget(module->widget());
     m_stepList->addItem(QStringLiteral("%1. %2").arg(stepNumber).arg(module->title()));
+
+    module->setStateChangedCallback([this, module](bool) {
+        if (m_currentIndex >= 0 && m_modules[m_currentIndex] == module) {
+            m_nextBtn->setEnabled(module->isComplete());
+        }
+    });
 }
 
 void MainWindow::goToStep(int index) {
@@ -243,9 +259,10 @@ void MainWindow::goToStep(int index) {
 
     m_backBtn->setEnabled(index > 0);
     const bool isLast = (index == m_modules.size() - 1);
-    m_nextBtn->setText(isLast ? QStringLiteral("Finalizar") : QStringLiteral("Siguiente"));
+    m_nextBtn->setText(isLast ? QStringLiteral("Instalar") : QStringLiteral("Siguiente"));
 
     m_modules[index]->onEnter(&m_context);
+    m_nextBtn->setEnabled(m_modules[index]->isComplete());
 }
 
 void MainWindow::onBackClicked() {
@@ -264,6 +281,18 @@ void MainWindow::onNextClicked() {
         showValidationError(errorMsg.isEmpty()
                                 ? QStringLiteral("Complete los campos requeridos antes de continuar.")
                                 : errorMsg);
+        return;
+    }
+
+    clearValidationError();
+
+    // Guardar estado acumulado de forma atómica en slackware-install.conf
+    QString saveErr;
+    if (ConfigStorage::saveContext(m_context, m_currentIndex + 1, &saveErr)) {
+        m_configStatusLabel->setText(
+            QStringLiteral("Guardado en: %1").arg(m_context.configFilePath));
+    } else {
+        showValidationError(saveErr);
         return;
     }
 
@@ -384,6 +413,11 @@ void MainWindow::applyTheme(double uiScale) {
             background-color: #ffffff;
             border-top: 1px solid #dbe2ea;
         }
+        #configStatusLabel {
+            background: transparent;
+            color: #475569;
+            font-size: 12px;
+        }
         QPushButton {
             padding: %5px %6px;
             border-radius: 6px;
@@ -397,6 +431,10 @@ void MainWindow::applyTheme(double uiScale) {
         }
         #primaryButton:hover {
             background-color: #1d4ed8;
+        }
+        #primaryButton:disabled {
+            background-color: #94a3b8;
+            color: #f1f5f9;
         }
         #secondaryButton {
             background-color: #e2e8f0;

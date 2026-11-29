@@ -4,6 +4,7 @@
 
 #include <QAbstractSocket>
 #include <QComboBox>
+#include <QFile>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -19,7 +20,6 @@
 #include <QSet>
 #include <QVBoxLayout>
 #include <unistd.h>
-#include <QFile>
 
 NetworkModule::NetworkModule(QWidget* parent)
     : QWidget(parent),
@@ -187,6 +187,9 @@ void NetworkModule::setupUi() {
             this, &NetworkModule::onVersionChanged);
     connect(m_mirrorPresetCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &NetworkModule::onMirrorPresetChanged);
+    connect(m_mirrorUrlEdit, &QLineEdit::textChanged, this, [this]() {
+        notifyStateChanged();
+    });
     connect(m_syncBtn, &QPushButton::clicked, this, &NetworkModule::onSyncMirrorClicked);
 
     onIpModeToggled();
@@ -197,9 +200,32 @@ void NetworkModule::onEnter(InstallContext* context) {
     m_context = context;
     refreshInterfaces();
 
-    if (m_context && !m_context->mirrorUrl.isEmpty()) {
-        m_mirrorUrlEdit->setText(m_context->mirrorUrl);
+    if (m_context) {
+        if (!m_context->mirrorUrl.isEmpty()) {
+            m_mirrorUrlEdit->setText(m_context->mirrorUrl);
+        }
+        if (m_cachedCatalog.isEmpty() && !m_context->packageCatalog.isEmpty()) {
+            m_cachedCatalog = m_context->packageCatalog;
+            m_syncedMirrorUrl = m_context->mirrorUrl;
+        }
     }
+
+    notifyStateChanged();
+}
+
+QString NetworkModule::normalizedMirrorUrl() const {
+    QString url = m_mirrorUrlEdit->text().trimmed();
+    if (!url.isEmpty() && !url.endsWith(QLatin1Char('/'))) {
+        url.append(QLatin1Char('/'));
+    }
+    return url;
+}
+
+bool NetworkModule::isComplete() const {
+    return !m_mirrorClient->isBusy() &&
+           !m_cachedCatalog.isEmpty() &&
+           !m_syncedMirrorUrl.isEmpty() &&
+           m_syncedMirrorUrl == normalizedMirrorUrl();
 }
 
 void NetworkModule::refreshInterfaces() {
@@ -339,19 +365,21 @@ void NetworkModule::updateMirrorUrlFromPreset() {
         m_mirrorUrlEdit->setReadOnly(false);
         m_mirrorUrlEdit->setText(base + branch + QLatin1Char('/'));
     }
+    notifyStateChanged();
 }
 
 void NetworkModule::onSyncMirrorClicked() {
-    const QString url = m_mirrorUrlEdit->text().trimmed();
+    const QString url = normalizedMirrorUrl();
     if (url.isEmpty()) {
         m_syncStatusLabel->setText(QStringLiteral("Ingrese la URL del mirror antes de conectar."));
         return;
     }
 
     m_syncBtn->setEnabled(false);
-    m_syncProgress->setRange(0, 0); // Modo indeterminado hasta recibir Content-Length
+    m_syncProgress->setRange(0, 0);
     m_syncStatusLabel->setText(QStringLiteral("Descargando índice PACKAGES.TXT desde %1...").arg(url));
     m_mirrorClient->fetchPackageIndex(url);
+    notifyStateChanged();
 }
 
 void NetworkModule::onDownloadProgress(qint64 received, qint64 total) {
@@ -367,10 +395,7 @@ void NetworkModule::onIndexReady(const QVector<SlackPackageInfo>& packages, qint
     m_syncProgress->setValue(100);
 
     m_cachedCatalog = packages;
-    m_syncedMirrorUrl = m_mirrorUrlEdit->text().trimmed();
-    if (!m_syncedMirrorUrl.endsWith(QLatin1Char('/'))) {
-        m_syncedMirrorUrl.append(QLatin1Char('/'));
-    }
+    m_syncedMirrorUrl = normalizedMirrorUrl();
 
     QSet<QString> uniqueSeries;
     for (const SlackPackageInfo& pkg : packages) {
@@ -390,6 +415,8 @@ void NetworkModule::onIndexReady(const QVector<SlackPackageInfo>& packages, qint
         m_context->slackwareVersion = m_versionCombo->currentData().toString();
         m_context->packageCatalog = m_cachedCatalog;
     }
+
+    notifyStateChanged();
 }
 
 void NetworkModule::onIndexError(const QString& errorMessage) {
@@ -397,6 +424,7 @@ void NetworkModule::onIndexError(const QString& errorMessage) {
     m_syncProgress->setRange(0, 100);
     m_syncProgress->setValue(0);
     m_syncStatusLabel->setText(errorMessage);
+    notifyStateChanged();
 }
 
 bool NetworkModule::validate(InstallContext* context, QString* errorMessage) {
@@ -404,11 +432,7 @@ bool NetworkModule::validate(InstallContext* context, QString* errorMessage) {
         return false;
     }
 
-    QString currentUrl = m_mirrorUrlEdit->text().trimmed();
-    if (!currentUrl.endsWith(QLatin1Char('/'))) {
-        currentUrl.append(QLatin1Char('/'));
-    }
-
+    const QString currentUrl = normalizedMirrorUrl();
     if (m_cachedCatalog.isEmpty() || m_syncedMirrorUrl != currentUrl) {
         if (errorMessage) {
             *errorMessage = QStringLiteral("Debe conectar y sincronizar PACKAGES.TXT con el servidor seleccionado antes de continuar.");

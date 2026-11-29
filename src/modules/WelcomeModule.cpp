@@ -107,10 +107,21 @@ void WelcomeModule::setupUi() {
     mainLayout->addWidget(hwCard);
 
     mainLayout->addStretch();
+
+    connect(m_languageCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int) { notifyStateChanged(); });
+    connect(m_keymapCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int) { notifyStateChanged(); });
 }
 
 void WelcomeModule::onEnter(InstallContext* context) {
     probeInitialHardware(context);
+}
+
+bool WelcomeModule::isComplete() const {
+    return m_hasDetectedDisks &&
+           m_languageCombo && !m_languageCombo->currentData().toString().isEmpty() &&
+           m_keymapCombo && !m_keymapCombo->currentData().toString().isEmpty();
 }
 
 void WelcomeModule::probeInitialHardware(InstallContext* context) {
@@ -143,6 +154,7 @@ void WelcomeModule::probeInitialHardware(InstallContext* context) {
         }
         disks << (QStringLiteral("/dev/") + dev);
     }
+    m_hasDetectedDisks = !disks.isEmpty();
     m_diskStatusLabel->setText(disks.isEmpty()
                                    ? QStringLiteral("Ningún disco detectado")
                                    : disks.join(QStringLiteral(", ")));
@@ -192,6 +204,8 @@ void WelcomeModule::probeInitialHardware(InstallContext* context) {
         context->detectedDisks = disks;
         context->detectedInterfaces = netIfaces;
     }
+
+    notifyStateChanged();
 }
 
 bool WelcomeModule::validate(InstallContext* context, QString* errorMessage) {

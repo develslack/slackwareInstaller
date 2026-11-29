@@ -16,11 +16,14 @@ public:
     QWidget* widget() override { return this; }
 
     void onEnter(InstallContext* context) override;
+    bool isComplete() const override;
     bool validate(InstallContext* context, QString* errorMessage) override;
 
 private:
     void setupUi();
     void probeInitialHardware(InstallContext* context);
+
+    bool m_hasDetectedDisks = false;
 
     QLabel* m_videoStatusLabel = nullptr;
     QLabel* m_inputStatusLabel = nullptr;

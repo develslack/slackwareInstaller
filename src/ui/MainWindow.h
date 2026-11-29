@@ -48,6 +48,7 @@ private:
     QListWidget* m_stepList = nullptr;
     QStackedWidget* m_stack = nullptr;
     QLabel* m_errorBanner = nullptr;
+    QLabel* m_configStatusLabel = nullptr;
     QPushButton* m_cancelBtn = nullptr;
     QPushButton* m_backBtn = nullptr;
     QPushButton* m_nextBtn = nullptr;

@@ -1,9 +1,9 @@
 #pragma once
 
-#include "PackageTypes.h"
 #include <QString>
 #include <QStringList>
 #include <QVector>
+#include "PackageTypes.h"
 
 enum class SystemProfile {
     Workstation,
@@ -62,6 +62,21 @@ struct InstallContext {
     QString userFullName;
     QString userPassword;
     bool enableSudo = true;
+    QStringList userGroups = {
+        QStringLiteral("wheel"),
+        QStringLiteral("audio"),
+        QStringLiteral("video"),
+        QStringLiteral("netdev"),
+        QStringLiteral("plugdev"),
+        QStringLiteral("power"),
+        QStringLiteral("cdrom"),
+        QStringLiteral("scanner"),
+        QStringLiteral("lp")
+    };
+
+    // 7. Persistencia y confirmación
+    QString configFilePath;
+    bool installationConfirmed = false;
 
     void reset();
     QString profileDisplayName() const;

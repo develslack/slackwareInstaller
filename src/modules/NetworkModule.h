@@ -23,6 +23,7 @@ public:
     QWidget* widget() override { return this; }
 
     void onEnter(InstallContext* context) override;
+    bool isComplete() const override;
     bool validate(InstallContext* context, QString* errorMessage) override;
 
 private slots:
@@ -39,13 +40,13 @@ private slots:
 private:
     void setupUi();
     void updateMirrorUrlFromPreset();
+    QString normalizedMirrorUrl() const;
 
     InstallContext* m_context = nullptr;
     MirrorClient* m_mirrorClient = nullptr;
     QVector<SlackPackageInfo> m_cachedCatalog;
     QString m_syncedMirrorUrl;
 
-    // Controles de interfaz de red
     QComboBox* m_ifaceCombo = nullptr;
     QPushButton* m_refreshIfaceBtn = nullptr;
     QRadioButton* m_dhcpRadio = nullptr;
@@ -57,7 +58,6 @@ private:
     QPushButton* m_applyNetBtn = nullptr;
     QLabel* m_netFeedbackLabel = nullptr;
 
-    // Controles de mirror Slackware
     QComboBox* m_versionCombo = nullptr;
     QComboBox* m_mirrorPresetCombo = nullptr;
     QLineEdit* m_mirrorUrlEdit = nullptr;

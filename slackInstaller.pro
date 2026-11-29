@@ -42,12 +42,15 @@ SOURCES += \
     src/core/InstallContext.cpp \
     src/core/DisplayManager.cpp \
     src/core/MirrorClient.cpp \
+    src/core/ConfigStorage.cpp \
     #src/core/HardwareProbe.cpp \
     #src/core/ProcessRunner.cpp \
     #src/core/MirrorClient.cpp \
     #src/core/PackageEngine.cpp \
     src/modules/WelcomeModule.cpp \
-    src/modules/NetworkModule.cpp
+    src/modules/NetworkModule.cpp \
+    src/modules/UserModule.cpp \
+    src/modules/SummaryModule.cpp
     #src/modules/NetworkModule.cpp \
     #src/modules/DiskModule.cpp \
     #src/modules/ProfileModule.cpp \
@@ -63,13 +66,16 @@ HEADERS += \
     #src/ui/StepSidebar.h \
     src/core/InstallContext.h \
     src/core/DisplayManager.h \
+    src/core/ConfigStorage.h \
     #src/core/HardwareProbe.h \
     #src/core/ProcessRunner.h \
     #src/core/MirrorClient.h \
     #src/core/PackageEngine.h \
     src/modules/IInstallerModule.h \
     src/modules/WelcomeModule.h \
-    src/modules/NetworkModule.h
+    src/modules/NetworkModule.h \
+    src/modules/UserModule.h \
+    src/modules/SummaryModule.h
     #src/modules/NetworkModule.h \
     #src/modules/DiskModule.h \
     #src/modules/ProfileModule.h \
