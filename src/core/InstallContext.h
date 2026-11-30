@@ -9,7 +9,8 @@
 enum class SystemProfile {
     Workstation,
     Server,
-    PowerStation
+    PowerStation,
+    Full
 };
 
 struct PlannedPartition {
@@ -50,7 +51,7 @@ struct InstallContext {
     QString mirrorUrl = QStringLiteral("https://mirrors.slackware.com/slackware/slackware64-15.0/");
     QVector<SlackPackageInfo> packageCatalog;
 
-    // 4. Almacenamiento
+    // 4. Almacenamiento y Gestor de Arranque
     QString targetDisk;
     QString partitionTableType = QStringLiteral("gpt"); // "gpt" (UEFI) o "msdos" (MBR/Legacy)
     bool autoPartition = true;
@@ -59,20 +60,28 @@ struct InstallContext {
     QString efiPartition;
     QString rootPartition;
     QString swapPartition;
+    QString bootloader = QStringLiteral("grub"); // "grub", "elilo", "lilo"
+    QString bootloaderTarget;                     // Ej: "/dev/sdb1" (UEFI) o "/dev/sdb" (MBR)
     QVector<PlannedPartition> partitionPlan;
 
     // 5. Perfil y paquetes
     SystemProfile profile = SystemProfile::Workstation;
-    QString desktopEnvironment = QStringLiteral("kde"); // "kde", "xfce", "none"
+    QStringList desktopEnvironments = {QStringLiteral("kde")}; // "kde", "xfce", "blackbox", "fluxbox", "windowmaker"
     QStringList selectedSeries;
+    QVector<SlackPackageInfo> resolvedPackages;
+    qint64 totalDownloadKb = 0;
+    qint64 totalInstalledKb = 0;
 
-    // 6. Usuarios y configuración final
+    // 6. Usuarios, shell, sesión gráfica y configuración final
     QString hostname = QStringLiteral("slackbox");
     QString timezone = QStringLiteral("America/Argentina/Buenos_Aires");
     QString rootPassword;
     QString username;
     QString userFullName;
     QString userPassword;
+    QString userShell = QStringLiteral("/bin/bash");
+    QString defaultDesktop = QStringLiteral("kde");
+    bool graphicalLogin = true; // true = runlevel 4 (SDDM/X11), false = runlevel 3 (consola + startx)
     bool enableSudo = true;
     QStringList userGroups = {
         QStringLiteral("wheel"),

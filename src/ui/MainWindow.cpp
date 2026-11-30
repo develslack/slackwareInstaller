@@ -7,6 +7,7 @@
 #include "modules/WelcomeModule.h"
 #include "modules/UserModule.h"
 #include "modules/DiskModule.h"
+#include "modules/ProfileModule.h"
 
 #include <QApplication>
 #include <QFrame>
@@ -30,7 +31,7 @@ MainWindow::MainWindow(QWidget* parent)
     registerModule(new NetworkModule(this));
     // Siguientes módulos a integrar antes del resumen:
     registerModule(new DiskModule(this));
-    // registerModule(new ProfileModule(this));
+    registerModule(new ProfileModule(this));
     registerModule(new UserModule(this));
     registerModule(new SummaryModule(this));
     // registerModule(new InstallModule(this));
@@ -436,6 +437,10 @@ void MainWindow::applyTheme(double uiScale) {
         QCheckBox::indicator:checked {
             background-color: #2563eb;
             border-color: #2563eb;
+        }
+        QRadioButton {
+            spacing: 8px;
+            color: #1e293b;
         }
         QComboBox:focus {
             border-color: #2563eb;

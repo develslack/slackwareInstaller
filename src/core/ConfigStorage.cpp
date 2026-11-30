@@ -110,6 +110,8 @@ QString ConfigStorage::serializeToConf(const InstallContext& context, int comple
     out << "EFI_PARTITION=" << context.efiPartition << "\n";
     out << "ROOT_PARTITION=" << context.rootPartition << "\n";
     out << "SWAP_PARTITION=" << context.swapPartition << "\n";
+    out << "BOOTLOADER=" << context.bootloader << "\n";
+    out << "BOOTLOADER_TARGET=" << context.bootloaderTarget << "\n";
     out << "PARTITION_OPERATIONS_COUNT=" << context.partitionPlan.size() << "\n";
     for (int i = 0; i < context.partitionPlan.size(); ++i) {
         const PlannedPartition& p = context.partitionPlan[i];
@@ -126,11 +128,14 @@ QString ConfigStorage::serializeToConf(const InstallContext& context, int comple
 
     out << "[Packages]\n";
     out << "SYSTEM_PROFILE=" << context.profileDisplayName() << "\n";
-    out << "DESKTOP_ENVIRONMENT=" << context.desktopEnvironment << "\n";
+    out << "DESKTOP_ENVIRONMENTS=" << context.desktopEnvironments.join(QLatin1Char(',')) << "\n";
     const QStringList series = context.selectedSeries.isEmpty()
                                    ? context.defaultSeriesForProfile()
                                    : context.selectedSeries;
-    out << "PACKAGE_SERIES=" << series.join(QLatin1Char(',')) << "\n\n";
+    out << "PACKAGE_SERIES=" << series.join(QLatin1Char(',')) << "\n";
+    out << "RESOLVED_PACKAGES_COUNT=" << context.resolvedPackages.size() << "\n";
+    out << "ESTIMATED_DOWNLOAD_MIB=" << (context.totalDownloadKb / 1024LL) << "\n";
+    out << "ESTIMATED_INSTALLED_MIB=" << (context.totalInstalledKb / 1024LL) << "\n\n";
 
     out << "[System]\n";
     out << "HOSTNAME=" << context.hostname << "\n";
@@ -139,6 +144,9 @@ QString ConfigStorage::serializeToConf(const InstallContext& context, int comple
     out << "PRIMARY_USER=" << context.username << "\n";
     out << "USER_FULL_NAME=\"" << context.userFullName << "\"\n";
     out << "USER_PASSWORD_SET=" << (context.userPassword.isEmpty() ? "no" : "yes") << "\n";
+    out << "USER_SHELL=" << context.userShell << "\n";
+    out << "DEFAULT_DESKTOP=" << context.defaultDesktop << "\n";
+    out << "BOOT_RUNLEVEL=" << (context.graphicalLogin ? "4" : "3") << "\n";
     out << "USER_GROUPS=" << context.userGroups.join(QLatin1Char(',')) << "\n";
     out << "ENABLE_SUDO=" << (context.enableSudo ? "yes" : "no") << "\n";
 

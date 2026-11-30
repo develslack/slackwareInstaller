@@ -32,6 +32,7 @@ private slots:
 
 private:
     void setupUi();
+    void populateDesktopOptions(const QStringList& installedDesktops);
     bool isHostnameValid() const;
     bool isRootPasswordValid() const;
     bool isUsernameValid() const;
@@ -46,12 +47,15 @@ private:
     QCheckBox* m_showRootPassCheck = nullptr;
     QLabel* m_rootStatusLabel = nullptr;
 
-    // Usuario normal y sudo
+    // Usuario normal, shell, entorno gráfico inicial y sudo
     QLineEdit* m_fullNameEdit = nullptr;
     QLineEdit* m_usernameEdit = nullptr;
     QLineEdit* m_userPassEdit = nullptr;
     QLineEdit* m_userPassConfirmEdit = nullptr;
     QCheckBox* m_showUserPassCheck = nullptr;
+    QComboBox* m_shellCombo = nullptr;
+    QComboBox* m_desktopCombo = nullptr;
+    QCheckBox* m_graphicalLoginCheck = nullptr;
     QCheckBox* m_sudoCheck = nullptr;
     QLabel* m_userStatusLabel = nullptr;
 

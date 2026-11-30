@@ -7,42 +7,47 @@ void InstallContext::reset() {
 QString InstallContext::profileDisplayName() const {
     switch (profile) {
     case SystemProfile::Workstation:
-        return QStringLiteral("Workstation (Escritorio clásico)");
+        return QStringLiteral("1. Workstation (Ofimática, Multimedia, Navegación y KDE)");
     case SystemProfile::Server:
-        return QStringLiteral("Server (Consola, red y servicios)");
+        return QStringLiteral("2. Server (Apache, MariaDB, PHP, Samba, SSH + Blackbox)");
     case SystemProfile::PowerStation:
-        return QStringLiteral("Power Station (Workstation + Desarrollo completo)");
+        return QStringLiteral("3. Power Station (Desarrollo completo + Servidores + Multi-Escritorio)");
+    case SystemProfile::Full:
+        return QStringLiteral("4. Instalación Full (Todos los paquetes de Slackware)");
     }
     return QStringLiteral("Personalizado");
 }
 
 QStringList InstallContext::defaultSeriesForProfile() const {
-    // Series base de Slackware: a (base), ap (apps CLI), l (librerías), n (red)
+    if (profile == SystemProfile::Full) {
+        return {
+            QStringLiteral("a"), QStringLiteral("ap"), QStringLiteral("d"),
+            QStringLiteral("e"), QStringLiteral("f"), QStringLiteral("k"),
+            QStringLiteral("kde"), QStringLiteral("l"), QStringLiteral("n"),
+            QStringLiteral("t"), QStringLiteral("tcl"), QStringLiteral("x"),
+            QStringLiteral("xap"), QStringLiteral("xfce"), QStringLiteral("y")
+        };
+    }
+
     QStringList series = {
         QStringLiteral("a"),
         QStringLiteral("ap"),
         QStringLiteral("l"),
-        QStringLiteral("n")
+        QStringLiteral("n"),
+        QStringLiteral("x"),
+        QStringLiteral("f"),
+        QStringLiteral("xap")
     };
 
-    if (profile == SystemProfile::Server) {
-        return series;
-    }
-
-    // Workstation y PowerStation añaden entorno gráfico y fuentes
-    series << QStringLiteral("x")
-           << QStringLiteral("xap")
-           << QStringLiteral("f");
-
-    if (desktopEnvironment == QStringLiteral("kde")) {
+    if (desktopEnvironments.contains(QStringLiteral("kde"))) {
         series << QStringLiteral("kde");
-    } else if (desktopEnvironment == QStringLiteral("xfce")) {
+    }
+    if (desktopEnvironments.contains(QStringLiteral("xfce"))) {
         series << QStringLiteral("xfce");
     }
 
     if (profile == SystemProfile::PowerStation) {
-        // Serie d: GCC, Clang, CMake, Git, Python, cabeceras de desarrollo
-        series << QStringLiteral("d");
+        series << QStringLiteral("d") << QStringLiteral("tcl");
     }
 
     return series;

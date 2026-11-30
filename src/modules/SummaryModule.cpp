@@ -82,12 +82,15 @@ void SummaryModule::onEnter(InstallContext* context) {
 
     const bool hasLocale = !context->language.isEmpty() && !context->keymap.isEmpty();
     const bool hasRepo = !context->mirrorUrl.isEmpty() && !context->packageCatalog.isEmpty();
-    const bool hasDisk = !context->targetDisk.isEmpty() && !context->rootPartition.isEmpty();
+    const bool hasDisk = !context->targetDisk.isEmpty() &&
+                         !context->rootPartition.isEmpty() &&
+                         !context->bootloader.isEmpty();
+    const bool hasPackages = !context->resolvedPackages.isEmpty();
     const bool hasUser = !context->rootPassword.isEmpty() &&
                          !context->username.isEmpty() &&
                          !context->userPassword.isEmpty();
 
-    m_allStepsVerified = hasLocale && hasRepo && hasDisk && hasUser;
+    m_allStepsVerified = hasLocale && hasRepo && hasDisk && hasPackages && hasUser;
 
     QStringList partDetails;
     if (!context->efiPartition.isEmpty()) {
@@ -97,19 +100,27 @@ void SummaryModule::onEnter(InstallContext* context) {
     if (!context->swapPartition.isEmpty()) {
         partDetails << QStringLiteral("Swap: %1").arg(context->swapPartition);
     }
+    partDetails << QStringLiteral("Bootloader: %1 (%2)")
+                       .arg(context->bootloader.toUpper(), context->bootloaderTarget);
 
     const QString diskSummary = QStringLiteral("%1 [%2] — %3")
                                     .arg(context->targetDisk,
-                                         context->autoPartition ? QStringLiteral("Automático") : QStringLiteral("Manual"),
+                                         context->autoPartition ? QStringLiteral("Automático") : QStringLiteral("Avanzado"),
                                          partDetails.join(QStringLiteral(" | ")));
 
-    const QStringList series = context->selectedSeries.isEmpty()
-                                   ? context->defaultSeriesForProfile()
-                                   : context->selectedSeries;
+    const QString profileSummary = QStringLiteral("%1 | Escritorios: %2 | %3 paquetes (Descarga: %4 MiB / Disco: %5 MiB)")
+                                       .arg(context->profileDisplayName(),
+                                            context->desktopEnvironments.join(QStringLiteral(", ")))
+                                       .arg(context->resolvedPackages.size())
+                                       .arg(context->totalDownloadKb / 1024LL)
+                                       .arg(context->totalInstalledKb / 1024LL);
 
-    const QString userSummary = QStringLiteral("Host: %1 | Usuario: %2 | sudo: %3 | Grupos: %4")
+    const QString userSummary = QStringLiteral("Host: %1 | Usuario: %2 | Shell: %3 | Escritorio inicial: %4 (%5) | sudo: %6 | Grupos: %7")
                                     .arg(context->hostname,
                                          context->username,
+                                         context->userShell,
+                                         context->defaultDesktop,
+                                         context->graphicalLogin ? QStringLiteral("Runlevel 4") : QStringLiteral("Runlevel 3"),
                                          context->enableSudo ? QStringLiteral("Sí") : QStringLiteral("No"),
                                          context->userGroups.join(QStringLiteral(", ")));
 
@@ -118,10 +129,10 @@ void SummaryModule::onEnter(InstallContext* context) {
         "<tr><td><b>1. Idioma y Teclado:</b></td><td>%1 / %2</td></tr>"
         "<tr><td><b>2. Hardware y Firmware:</b></td><td>%3 (%4)</td></tr>"
         "<tr><td><b>3. Red y Repositorio:</b></td><td>%5 — %6 (%7 paquetes)</td></tr>"
-        "<tr><td><b>4. Almacenamiento destino:</b></td><td>%8</td></tr>"
-        "<tr><td><b>5. Perfil de Sistema:</b></td><td>%9 [Series: %10]</td></tr>"
-        "<tr><td><b>6. Usuarios y Seguridad:</b></td><td>%11</td></tr>"
-        "<tr><td><b>7. Zona Horaria:</b></td><td>%12</td></tr>"
+        "<tr><td><b>4. Almacenamiento y Arranque:</b></td><td>%8</td></tr>"
+        "<tr><td><b>5. Perfil de Sistema:</b></td><td>%9</td></tr>"
+        "<tr><td><b>6. Usuarios y Sesión:</b></td><td>%10</td></tr>"
+        "<tr><td><b>7. Zona Horaria:</b></td><td>%11</td></tr>"
         "</table>")
         .arg(context->language,
              context->keymap,
@@ -131,8 +142,7 @@ void SummaryModule::onEnter(InstallContext* context) {
              context->mirrorUrl,
              QString::number(context->packageCatalog.size()),
              diskSummary,
-             context->profileDisplayName(),
-             series.join(QStringLiteral(", ")),
+             profileSummary,
              userSummary,
              context->timezone);
 

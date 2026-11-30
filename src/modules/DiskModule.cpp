@@ -7,7 +7,6 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
-#include <QDirIterator>
 #include <QFile>
 #include <QFormLayout>
 #include <QFrame>
@@ -21,6 +20,7 @@
 #include <QMessageBox>
 #include <QProcess>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QSet>
 #include <QSlider>
 #include <QSpinBox>
@@ -29,6 +29,7 @@
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
 #include <sys/utsname.h>
+#include <unistd.h>
 
 namespace {
 
@@ -61,7 +62,8 @@ bool isRootCapableFs(const QString& fs) {
         QStringLiteral("vfat"), QStringLiteral("fat"), QStringLiteral("msdos"),
         QStringLiteral("exfat"), QStringLiteral("ntfs"), QStringLiteral("ntfs3"),
         QStringLiteral("swap"), QStringLiteral("minix"), QStringLiteral("hfs"),
-        QStringLiteral("hfsplus"), QStringLiteral("affs"), QStringLiteral("befs")
+        QStringLiteral("hfsplus"), QStringLiteral("affs"), QStringLiteral("befs"),
+        QStringLiteral("bios_grub")
     };
     return !nonRootFs.contains(fs);
 }
@@ -100,6 +102,9 @@ QString fsDescriptionLabel(const QString& fs) {
     if (fs == QStringLiteral("swap")) {
         return QStringLiteral("linux-swap (Área de intercambio)");
     }
+    if (fs == QStringLiteral("bios_grub")) {
+        return QStringLiteral("bios_grub (Partición de 2 MiB sin formato para GRUB en BIOS+GPT)");
+    }
     return fs;
 }
 
@@ -114,7 +119,6 @@ DiskModule::DiskModule(QWidget* parent)
 void DiskModule::detectKernelFilesystems() {
     QSet<QString> foundFs;
 
-    // 1. Leer sistemas de archivos activos actualmente en /proc/filesystems
     QFile procFs(QStringLiteral("/proc/filesystems"));
     if (procFs.open(QIODevice::ReadOnly | QIODevice::Text)) {
         const QString content = QString::fromUtf8(procFs.readAll());
@@ -130,7 +134,6 @@ void DiskModule::detectKernelFilesystems() {
         }
     }
 
-    // 2. Escanear módulos de sistemas de archivos disponibles en el kernel actual
     struct utsname uts {};
     if (::uname(&uts) == 0) {
         const QString kernelFsDir = QStringLiteral("/lib/modules/%1/kernel/fs")
@@ -154,7 +157,6 @@ void DiskModule::detectKernelFilesystems() {
         }
     }
 
-    // Asegurar presencia de los estándares básicos si /lib/modules no está montado en chroot
     if (foundFs.isEmpty()) {
         foundFs = {
             QStringLiteral("ext4"), QStringLiteral("ext3"), QStringLiteral("ext2"),
@@ -165,7 +167,6 @@ void DiskModule::detectKernelFilesystems() {
         foundFs.insert(QStringLiteral("vfat"));
     }
 
-    // Ordenar poniendo los más habituales primero
     const QStringList priorityOrder = {
         QStringLiteral("ext4"), QStringLiteral("btrfs"), QStringLiteral("xfs"),
         QStringLiteral("reiserfs"), QStringLiteral("ext3"), QStringLiteral("jfs"),
@@ -198,15 +199,15 @@ void DiskModule::detectKernelFilesystems() {
 
 void DiskModule::setupUi() {
     auto* mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(32, 24, 32, 20);
-    mainLayout->setSpacing(16);
+    mainLayout->setContentsMargins(32, 22, 32, 18);
+    mainLayout->setSpacing(14);
 
-    auto* titleLabel = new QLabel(QStringLiteral("Almacenamiento y Particionado"), this);
+    auto* titleLabel = new QLabel(QStringLiteral("Almacenamiento, Particionado y Arranque"), this);
     titleLabel->setObjectName(QStringLiteral("pageTitle"));
 
     auto* subtitleLabel = new QLabel(
-        QStringLiteral("Seleccione el disco destino y el método de particionado. "
-                       "Todas las operaciones quedan en cola y no se escribirán en el disco hasta la confirmación final."),
+        QStringLiteral("Seleccione el disco destino, el esquema de particiones y el gestor de arranque (bootloader). "
+                       "Ningún cambio se escribirá en el disco hasta la confirmación final."),
         this);
     subtitleLabel->setObjectName(QStringLiteral("pageSubtitle"));
     subtitleLabel->setWordWrap(true);
@@ -220,9 +221,9 @@ void DiskModule::setupUi() {
     auto* targetCard = new QFrame(this);
     targetCard->setObjectName(QStringLiteral("cardFrame"));
     auto* targetLayout = new QGridLayout(targetCard);
-    targetLayout->setContentsMargins(20, 16, 20, 16);
+    targetLayout->setContentsMargins(20, 14, 20, 14);
     targetLayout->setHorizontalSpacing(14);
-    targetLayout->setVerticalSpacing(10);
+    targetLayout->setVerticalSpacing(8);
 
     auto* targetHeader = new QLabel(QStringLiteral("1. Unidad de Almacenamiento y Modo de Particionado"), targetCard);
     targetHeader->setObjectName(QStringLiteral("sectionHeader"));
@@ -245,7 +246,6 @@ void DiskModule::setupUi() {
     m_diskInfoLabel->setWordWrap(true);
     targetLayout->addWidget(m_diskInfoLabel, 2, 1, 1, 2);
 
-    // Opciones tipo Check mutuamente excluyentes bajo el desplegable de discos
     m_modeGroup = new QButtonGroup(this);
     m_modeGroup->setExclusive(true);
 
@@ -272,8 +272,8 @@ void DiskModule::setupUi() {
     auto* schemeCard = new QFrame(this);
     schemeCard->setObjectName(QStringLiteral("cardFrame"));
     auto* schemeLayout = new QVBoxLayout(schemeCard);
-    schemeLayout->setContentsMargins(20, 16, 20, 16);
-    schemeLayout->setSpacing(12);
+    schemeLayout->setContentsMargins(20, 14, 20, 14);
+    schemeLayout->setSpacing(10);
 
     m_modeStack = new QStackedWidget(schemeCard);
 
@@ -281,7 +281,7 @@ void DiskModule::setupUi() {
     auto* autoPage = new QWidget(m_modeStack);
     auto* autoLayout = new QVBoxLayout(autoPage);
     autoLayout->setContentsMargins(0, 0, 0, 0);
-    autoLayout->setSpacing(12);
+    autoLayout->setSpacing(10);
 
     auto* autoHeader = new QLabel(QStringLiteral("2. Esquema Automático Propuesto por el Instalador"), autoPage);
     autoHeader->setObjectName(QStringLiteral("sectionHeader"));
@@ -315,16 +315,16 @@ void DiskModule::setupUi() {
     m_autoPreviewTable->verticalHeader()->setVisible(false);
     m_autoPreviewTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_autoPreviewTable->setSelectionMode(QAbstractItemView::NoSelection);
-    m_autoPreviewTable->setMinimumHeight(150);
+    m_autoPreviewTable->setMinimumHeight(130);
     autoLayout->addWidget(m_autoPreviewTable);
 
     m_modeStack->addWidget(autoPage);
 
-    // --- Página 1: Particionamiento Avanzado (Manipulación completa) ---
+    // --- Página 1: Particionamiento Avanzado ---
     auto* advPage = new QWidget(m_modeStack);
     auto* advLayout = new QVBoxLayout(advPage);
     advLayout->setContentsMargins(0, 0, 0, 0);
-    advLayout->setSpacing(10);
+    advLayout->setSpacing(8);
 
     auto* advHeaderRow = new QHBoxLayout();
     auto* advHeader = new QLabel(QStringLiteral("2. Tabla de Particiones y Operaciones Avanzadas"), advPage);
@@ -347,10 +347,9 @@ void DiskModule::setupUi() {
     m_advTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_advTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_advTable->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_advTable->setMinimumHeight(165);
+    m_advTable->setMinimumHeight(145);
     advLayout->addWidget(m_advTable);
 
-    // Barra de herramientas estilo Ubuntu / Linux Mint
     auto* toolbarRow = new QHBoxLayout();
     toolbarRow->setSpacing(8);
 
@@ -389,6 +388,54 @@ void DiskModule::setupUi() {
 
     schemeLayout->addWidget(m_modeStack);
     mainLayout->addWidget(schemeCard);
+
+    // =========================================================================
+    // Tarjeta 3: Selección del Gestor de Arranque (Bootloader)
+    // =========================================================================
+    auto* bootCard = new QFrame(this);
+    bootCard->setObjectName(QStringLiteral("cardFrame"));
+    auto* bootLayout = new QVBoxLayout(bootCard);
+    bootLayout->setContentsMargins(20, 14, 20, 14);
+    bootLayout->setSpacing(8);
+
+    auto* bootHeaderRow = new QHBoxLayout();
+    auto* bootHeader = new QLabel(QStringLiteral("3. Gestor de Arranque del Sistema (Bootloader)"), bootCard);
+    bootHeader->setObjectName(QStringLiteral("sectionHeader"));
+
+    m_bootloaderTargetLabel = new QLabel(bootCard);
+    m_bootloaderTargetLabel->setStyleSheet(QStringLiteral("color: #334155; font-weight: 600;"));
+
+    bootHeaderRow->addWidget(bootHeader);
+    bootHeaderRow->addStretch();
+    bootHeaderRow->addWidget(m_bootloaderTargetLabel);
+    bootLayout->addLayout(bootHeaderRow);
+
+    m_bootloaderGroup = new QButtonGroup(this);
+
+    m_grubRadio = new QRadioButton(
+        QStringLiteral("GRUB 2 (Recomendado — Incluido de serie en Slackware; soporta UEFI y BIOS/MBR con cualquier sistema de archivos)"),
+        bootCard);
+    m_eliloRadio = new QRadioButton(
+        QStringLiteral("ELILO (EFI Linux Loader clásico de Slackware — Solo para sistemas UEFI con partición /boot/efi)"),
+        bootCard);
+    m_liloRadio = new QRadioButton(
+        QStringLiteral("LILO (Linux Loader tradicional en MBR — Solo para arranque Legacy BIOS/MBR)"),
+        bootCard);
+
+    m_grubRadio->setChecked(true);
+    m_bootloaderGroup->addButton(m_grubRadio, 0);
+    m_bootloaderGroup->addButton(m_eliloRadio, 1);
+    m_bootloaderGroup->addButton(m_liloRadio, 2);
+
+    bootLayout->addWidget(m_grubRadio);
+    bootLayout->addWidget(m_eliloRadio);
+    bootLayout->addWidget(m_liloRadio);
+
+    m_bootloaderStatusLabel = new QLabel(bootCard);
+    m_bootloaderStatusLabel->setWordWrap(true);
+    bootLayout->addWidget(m_bootloaderStatusLabel);
+
+    mainLayout->addWidget(bootCard);
     mainLayout->addStretch();
 
     // Conexiones
@@ -401,6 +448,9 @@ void DiskModule::setupUi() {
     connect(m_autoFsCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int) { onAutoOptionsChanged(); });
     connect(m_autoSwapCheck, &QCheckBox::toggled, this, [this](bool) { onAutoOptionsChanged(); });
+
+    connect(m_bootloaderGroup, QOverload<int>::of(&QButtonGroup::buttonClicked),
+            this, [this](int) { onBootloaderChanged(); });
 
     connect(m_advTable, &QTableWidget::itemSelectionChanged,
             this, &DiskModule::onAdvancedSelectionChanged);
@@ -423,6 +473,27 @@ void DiskModule::setupUi() {
     connect(m_btnResetPlan, &QPushButton::clicked, this, &DiskModule::onResetAdvancedPlanClicked);
 }
 
+bool DiskModule::isDiskBlocked(const BlockDiskInfo& disk) const {
+    if (::geteuid() != 0) {
+        return false;
+    }
+    return disk.isHostSystemDisk;
+}
+
+void DiskModule::configureBootloaderOptionsForFirmware() {
+    const bool isUefi = m_context ? m_context->isUefi : false;
+
+    m_grubRadio->setEnabled(true);
+    m_eliloRadio->setEnabled(isUefi);
+    m_liloRadio->setEnabled(!isUefi);
+
+    if (isUefi && m_liloRadio->isChecked()) {
+        m_grubRadio->setChecked(true);
+    } else if (!isUefi && m_eliloRadio->isChecked()) {
+        m_grubRadio->setChecked(true);
+    }
+}
+
 void DiskModule::onEnter(InstallContext* context) {
     m_context = context;
 
@@ -439,6 +510,7 @@ void DiskModule::onEnter(InstallContext* context) {
         m_firmwareBannerLabel->setStyleSheet(QStringLiteral("color: #0f766e; font-weight: bold;"));
     }
 
+    configureBootloaderOptionsForFirmware();
     scanBlockDevices();
 
     if (m_context) {
@@ -455,6 +527,14 @@ void DiskModule::onEnter(InstallContext* context) {
         const int fsIdx = m_autoFsCombo->findData(m_context->rootFilesystem);
         if (fsIdx >= 0) {
             m_autoFsCombo->setCurrentIndex(fsIdx);
+        }
+
+        if (m_context->bootloader == QStringLiteral("elilo") && isUefi) {
+            m_eliloRadio->setChecked(true);
+        } else if (m_context->bootloader == QStringLiteral("lilo") && !isUefi) {
+            m_liloRadio->setChecked(true);
+        } else {
+            m_grubRadio->setChecked(true);
         }
     }
 
@@ -619,17 +699,23 @@ void DiskModule::onDiskSelectionChanged(int index) {
         m_autoPreviewTable->setRowCount(0);
         m_advTable->setRowCount(0);
         m_workingItems.clear();
+        updateBootloaderState();
         notifyStateChanged();
         return;
     }
 
     const BlockDiskInfo& disk = m_disks[index];
-    if (disk.isHostSystemDisk) {
+    if (isDiskBlocked(disk)) {
         m_diskInfoLabel->setText(
-            QStringLiteral("ADVERTENCIA: %1 contiene particiones del sistema anfitrión montadas actualmente. "
+            QStringLiteral("BLOQUEADO: %1 contiene particiones del sistema anfitrión montadas actualmente. "
                            "Seleccione otro disco libre para evitar pérdida de datos.")
                 .arg(disk.path));
         m_diskInfoLabel->setStyleSheet(QStringLiteral("color: #b91c1c; font-weight: 600;"));
+    } else if (disk.isHostSystemDisk) {
+        m_diskInfoLabel->setText(
+            QStringLiteral("Modo vista previa (sin root): %1 es el disco anfitrión, pero se permite simular el particionado sin aplicar cambios reales.")
+                .arg(disk.path));
+        m_diskInfoLabel->setStyleSheet(QStringLiteral("color: #1d4ed8; font-weight: 600;"));
     } else {
         const QString ptLabel = disk.tableType.isEmpty()
                                     ? QStringLiteral("sin tabla")
@@ -646,18 +732,157 @@ void DiskModule::onDiskSelectionChanged(int index) {
 
     rebuildAutoPreview();
     resetWorkingPartitionsFromDisk(disk);
+    updateBootloaderState();
     notifyStateChanged();
 }
 
 void DiskModule::onPartitionModeChanged() {
     const bool isAuto = m_autoModeCheck->isChecked();
     m_modeStack->setCurrentIndex(isAuto ? 0 : 1);
+    updateBootloaderState();
     notifyStateChanged();
 }
 
 void DiskModule::onAutoOptionsChanged() {
     rebuildAutoPreview();
+    updateBootloaderState();
     notifyStateChanged();
+}
+
+void DiskModule::onBootloaderChanged() {
+    updateBootloaderState();
+    notifyStateChanged();
+}
+
+QString DiskModule::selectedBootloaderId() const {
+    if (m_eliloRadio && m_eliloRadio->isChecked() && m_eliloRadio->isEnabled()) {
+        return QStringLiteral("elilo");
+    }
+    if (m_liloRadio && m_liloRadio->isChecked() && m_liloRadio->isEnabled()) {
+        return QStringLiteral("lilo");
+    }
+    return QStringLiteral("grub");
+}
+
+bool DiskModule::validateBootloader(QString* outReason, QString* outTargetDevice) const {
+    const int idx = m_diskCombo->currentIndex();
+    if (idx < 0 || idx >= m_disks.size()) {
+        if (outReason) {
+            *outReason = QStringLiteral("Seleccione un disco destino para configurar el gestor de arranque.");
+        }
+        return false;
+    }
+
+    const BlockDiskInfo& disk = m_disks[idx];
+    const bool isUefi = m_context ? m_context->isUefi : false;
+    const QString bl = selectedBootloaderId();
+    const bool isAuto = m_autoModeCheck->isChecked();
+
+    // Determinar partición EFI, /boot separada y partición raíz '/' según el modo activo
+    QString efiDev;
+    QString bootFs;
+    QString rootFs;
+
+    if (isAuto) {
+        for (const PlannedPartition& p : m_autoPlannedParts) {
+            if (p.mountPoint == QStringLiteral("/boot/efi")) {
+                efiDev = p.devicePath;
+            } else if (p.mountPoint == QStringLiteral("/boot")) {
+                bootFs = p.fsType;
+            } else if (p.mountPoint == QStringLiteral("/")) {
+                rootFs = p.fsType;
+            }
+        }
+    } else {
+        for (const WorkingPartitionItem& it : m_workingItems) {
+            if (it.isFreeSpace || it.action == QStringLiteral("delete")) {
+                continue;
+            }
+            if (it.mountPoint == QStringLiteral("/boot/efi") && it.fsType == QStringLiteral("vfat")) {
+                efiDev = it.devicePath;
+            } else if (it.mountPoint == QStringLiteral("/boot")) {
+                bootFs = it.fsType;
+            } else if (it.mountPoint == QStringLiteral("/")) {
+                rootFs = it.fsType;
+            }
+        }
+    }
+
+    if (isUefi) {
+        if (efiDev.isEmpty()) {
+            if (outTargetDevice) {
+                *outTargetDevice = QStringLiteral("Partición EFI (/boot/efi) pendiente");
+            }
+            if (outReason) {
+                *outReason = QStringLiteral("Asigne una partición EFI (/boot/efi en formato vfat) para instalar %1.")
+                                 .arg(bl.toUpper());
+            }
+            return false;
+        }
+        if (outTargetDevice) {
+            *outTargetDevice = QStringLiteral("%1 (/boot/efi)").arg(efiDev);
+        }
+        if (outReason) {
+            *outReason = (bl == QStringLiteral("elilo"))
+                             ? QStringLiteral("ELILO copiará el kernel e initrd en %1/EFI/Slackware/ y registrará la entrada UEFI.").arg(efiDev)
+                             : QStringLiteral("GRUB 2 (UEFI) se instalará en %1 y generará /boot/grub/grub.cfg.").arg(efiDev);
+        }
+        return true;
+    }
+
+    // Legacy BIOS / MBR
+    if (outTargetDevice) {
+        *outTargetDevice = QStringLiteral("%1 (MBR)").arg(disk.path);
+    }
+
+    if (bl == QStringLiteral("lilo")) {
+        const QString effectiveBootFs = bootFs.isEmpty() ? rootFs : bootFs;
+        if (effectiveBootFs == QStringLiteral("btrfs") ||
+            effectiveBootFs == QStringLiteral("xfs") ||
+            effectiveBootFs == QStringLiteral("f2fs")) {
+            if (outReason) {
+                *outReason = QStringLiteral("LILO no soporta arrancar directamente desde '%1'. Elija GRUB 2 o cree una partición /boot separada en ext4.")
+                                 .arg(effectiveBootFs);
+            }
+            return false;
+        }
+    }
+
+    if (!isAuto && m_workingTableType == QStringLiteral("gpt") && bl == QStringLiteral("grub")) {
+        bool hasBiosGrub = false;
+        for (const WorkingPartitionItem& it : m_workingItems) {
+            if (!it.isFreeSpace && it.action != QStringLiteral("delete") && it.fsType == QStringLiteral("bios_grub")) {
+                hasBiosGrub = true;
+                break;
+            }
+        }
+        if (!hasBiosGrub) {
+            if (outReason) {
+                *outReason = QStringLiteral("En modo BIOS con tabla GPT, GRUB 2 requiere una partición 'bios_grub' de 2 MiB sin formato.");
+            }
+            return false;
+        }
+    }
+
+    if (outReason) {
+        *outReason = (bl == QStringLiteral("lilo"))
+                         ? QStringLiteral("LILO escribirá el sector de arranque en el MBR de %1 (/etc/lilo.conf).").arg(disk.path)
+                         : QStringLiteral("GRUB 2 se instalará en el MBR de %1 y detectará todos los sistemas operativos.").arg(disk.path);
+    }
+    return true;
+}
+
+void DiskModule::updateBootloaderState() {
+    QString reason;
+    QString targetDev;
+    const bool ok = validateBootloader(&reason, &targetDev);
+
+    m_bootloaderTargetLabel->setText(
+        targetDev.isEmpty() ? QString() : QStringLiteral("Destino: %1").arg(targetDev));
+    m_bootloaderStatusLabel->setText(reason);
+    m_bootloaderStatusLabel->setStyleSheet(
+        ok ? QStringLiteral("color: #15803d; font-weight: 600;")
+           : QStringLiteral("color: #b45309; font-weight: 600;"));
 }
 
 void DiskModule::rebuildAutoPreview() {
@@ -736,9 +961,6 @@ void DiskModule::rebuildAutoPreview() {
     }
 }
 
-// ============================================================================
-// Lógica del editor avanzado de particiones
-// ============================================================================
 void DiskModule::resetWorkingPartitionsFromDisk(const BlockDiskInfo& disk) {
     m_workingItems.clear();
     const bool isUefi = m_context ? m_context->isUefi : false;
@@ -783,7 +1005,6 @@ void DiskModule::resetWorkingPartitionsFromDisk(const BlockDiskInfo& disk) {
 }
 
 void DiskModule::normalizeWorkingPartitionNumbers(const QString& diskPath) {
-    // Consolidar espacios libres adyacentes
     QVector<WorkingPartitionItem> merged;
     for (const WorkingPartitionItem& item : m_workingItems) {
         if (item.sizeBytes <= 0) {
@@ -797,7 +1018,6 @@ void DiskModule::normalizeWorkingPartitionNumbers(const QString& diskPath) {
     }
     m_workingItems = merged;
 
-    // Renumerar dispositivos activos (las marcadas como "delete" conservan su nombre original)
     int nextNum = 1;
     for (WorkingPartitionItem& item : m_workingItems) {
         if (item.isFreeSpace) {
@@ -874,10 +1094,17 @@ void DiskModule::refreshAdvancedTable() {
         m_advTable->selectRow(0);
     }
 
+    const int diskIdx = m_diskCombo->currentIndex();
+    const bool blocked = (diskIdx >= 0 && diskIdx < m_disks.size() && isDiskBlocked(m_disks[diskIdx]));
+
     QString reason;
-    if (validateAdvancedPlan(&reason)) {
+    if (blocked) {
         m_advValidationLabel->setText(
-            QStringLiteral("Esquema válido (Tabla %1). Listo para continuar.")
+            QStringLiteral("Disco anfitrión bloqueado en modo root. Seleccione otro disco libre."));
+        m_advValidationLabel->setStyleSheet(QStringLiteral("color: #b91c1c; font-weight: 600;"));
+    } else if (validateAdvancedPlan(&reason)) {
+        m_advValidationLabel->setText(
+            QStringLiteral("Tabla de particiones válida (%1).")
                 .arg(m_workingTableType.toUpper()));
         m_advValidationLabel->setStyleSheet(QStringLiteral("color: #15803d; font-weight: 600;"));
     } else {
@@ -885,13 +1112,14 @@ void DiskModule::refreshAdvancedTable() {
         m_advValidationLabel->setStyleSheet(QStringLiteral("color: #b45309; font-weight: 600;"));
     }
 
+    updateBootloaderState();
     onAdvancedSelectionChanged();
     notifyStateChanged();
 }
 
 void DiskModule::onAdvancedSelectionChanged() {
     const int diskIdx = m_diskCombo->currentIndex();
-    const bool validDisk = (diskIdx >= 0 && diskIdx < m_disks.size() && !m_disks[diskIdx].isHostSystemDisk);
+    const bool validDisk = (diskIdx >= 0 && diskIdx < m_disks.size() && !isDiskBlocked(m_disks[diskIdx]));
 
     const int row = m_advTable->currentRow();
     if (!validDisk || row < 0 || row >= m_workingItems.size()) {
@@ -928,7 +1156,7 @@ void DiskModule::onCreatePartitionClicked() {
     }
 
     const int maxMiB = static_cast<int>(freeItem.sizeBytes / kMiB);
-    const int minMiB = static_cast<int>(kMinPartitionBytes / kMiB);
+    const int minMiB = 2; // Permite crear particiones bios_grub de 2 MiB si se requiere
 
     QDialog dlg(this);
     dlg.setWindowTitle(QStringLiteral("Crear Nueva Partición"));
@@ -954,6 +1182,7 @@ void DiskModule::onCreatePartitionClicked() {
         fsCombo->addItem(fsDescriptionLabel(fs), fs);
     }
     fsCombo->addItem(fsDescriptionLabel(QStringLiteral("swap")), QStringLiteral("swap"));
+    fsCombo->addItem(fsDescriptionLabel(QStringLiteral("bios_grub")), QStringLiteral("bios_grub"));
 
     auto* mountCombo = new QComboBox(&dlg);
     mountCombo->setEditable(true);
@@ -969,7 +1198,6 @@ void DiskModule::onCreatePartitionClicked() {
         QStringLiteral("(sin montar)")
     });
 
-    // Sugerir automáticamente /boot/efi si es UEFI y aún no existe
     const bool isUefi = m_context ? m_context->isUefi : false;
     bool hasEfi = false;
     bool hasRoot = false;
@@ -1001,6 +1229,9 @@ void DiskModule::onCreatePartitionClicked() {
         const QString selFs = fsCombo->currentData().toString();
         if (selFs == QStringLiteral("swap")) {
             mountCombo->setCurrentText(QStringLiteral("[swap]"));
+        } else if (selFs == QStringLiteral("bios_grub")) {
+            sizeSpin->setValue(2);
+            mountCombo->setCurrentText(QStringLiteral("(sin montar)"));
         } else if (selFs == QStringLiteral("vfat") && isUefi && !hasEfi) {
             mountCombo->setCurrentText(QStringLiteral("/boot/efi"));
         }
@@ -1029,7 +1260,7 @@ void DiskModule::onCreatePartitionClicked() {
     newPart.sizeBytes = chosenBytes;
     newPart.fsType = fsCombo->currentData().toString();
     QString mp = mountCombo->currentText().trimmed();
-    if (mp == QStringLiteral("(sin montar)")) {
+    if (mp == QStringLiteral("(sin montar)") || newPart.fsType == QStringLiteral("bios_grub")) {
         mp.clear();
     }
     if (newPart.fsType == QStringLiteral("swap")) {
@@ -1037,7 +1268,7 @@ void DiskModule::onCreatePartitionClicked() {
     }
     newPart.mountPoint = mp;
     newPart.action = QStringLiteral("create");
-    newPart.format = true;
+    newPart.format = (newPart.fsType != QStringLiteral("bios_grub"));
     newPart.isPreexisting = false;
 
     m_workingItems[row] = newPart;
@@ -1048,7 +1279,6 @@ void DiskModule::onCreatePartitionClicked() {
         remFree.action = QStringLiteral("free");
         m_workingItems.insert(row + 1, remFree);
     } else if (leftoverBytes > 0) {
-        // Absorber residuo menor a 64 MiB en la partición recién creada
         m_workingItems[row].sizeBytes += leftoverBytes;
     }
 
@@ -1079,6 +1309,7 @@ void DiskModule::onEditPartitionClicked() {
         fsCombo->addItem(fsDescriptionLabel(fs), fs);
     }
     fsCombo->addItem(fsDescriptionLabel(QStringLiteral("swap")), QStringLiteral("swap"));
+    fsCombo->addItem(fsDescriptionLabel(QStringLiteral("bios_grub")), QStringLiteral("bios_grub"));
     const int curFsIdx = fsCombo->findData(item.fsType);
     if (curFsIdx >= 0) {
         fsCombo->setCurrentIndex(curFsIdx);
@@ -1102,7 +1333,7 @@ void DiskModule::onEditPartitionClicked() {
     auto* formatCheck = new QCheckBox(QStringLiteral("Formatear esta partición antes de instalar"), &dlg);
     formatCheck->setChecked(item.format || !item.isPreexisting);
     if (!item.isPreexisting) {
-        formatCheck->setEnabled(false); // Una partición nueva siempre requiere formateo
+        formatCheck->setEnabled(false);
     }
 
     form->addRow(QStringLiteral("Dispositivo:"), new QLabel(item.devicePath, &dlg));
@@ -1122,14 +1353,14 @@ void DiskModule::onEditPartitionClicked() {
 
     item.fsType = fsCombo->currentData().toString();
     QString mp = mountCombo->currentText().trimmed();
-    if (mp == QStringLiteral("(sin montar)")) {
+    if (mp == QStringLiteral("(sin montar)") || item.fsType == QStringLiteral("bios_grub")) {
         mp.clear();
     }
     if (item.fsType == QStringLiteral("swap")) {
         mp = QStringLiteral("[swap]");
     }
     item.mountPoint = mp;
-    item.format = formatCheck->isChecked();
+    item.format = (item.fsType == QStringLiteral("bios_grub")) ? false : formatCheck->isChecked();
 
     if (item.isPreexisting) {
         if (item.action != QStringLiteral("resize")) {
@@ -1152,7 +1383,6 @@ void DiskModule::onResizePartitionClicked() {
         return;
     }
 
-    // Calcular espacio libre inmediatamente posterior si existe
     qint64 adjacentFreeBytes = 0;
     const bool hasNextFree = (row + 1 < m_workingItems.size() && m_workingItems[row + 1].isFreeSpace);
     if (hasNextFree) {
@@ -1244,7 +1474,6 @@ void DiskModule::onDeletePartitionClicked() {
 
     const qint64 freedBytes = item.sizeBytes;
     if (item.isPreexisting) {
-        // Marcar para eliminación física y liberar espacio en el plan
         item.action = QStringLiteral("delete");
         item.mountPoint.clear();
         item.format = false;
@@ -1255,7 +1484,6 @@ void DiskModule::onDeletePartitionClicked() {
         freed.action = QStringLiteral("free");
         m_workingItems.insert(row + 1, freed);
     } else {
-        // Si era una partición recién planificada, convertirla directamente en espacio libre
         item.isFreeSpace = true;
         item.fsType.clear();
         item.mountPoint.clear();
@@ -1363,15 +1591,21 @@ bool DiskModule::isComplete() const {
     }
 
     const BlockDiskInfo& disk = m_disks[idx];
-    if (disk.isHostSystemDisk || disk.sizeBytes < kMinInstallDiskBytes) {
+    if (isDiskBlocked(disk) || disk.sizeBytes < kMinInstallDiskBytes) {
         return false;
     }
 
     if (m_autoModeCheck->isChecked()) {
-        return !m_autoPlannedParts.isEmpty();
+        if (m_autoPlannedParts.isEmpty()) {
+            return false;
+        }
+    } else {
+        if (!validateAdvancedPlan(nullptr)) {
+            return false;
+        }
     }
 
-    return validateAdvancedPlan(nullptr);
+    return validateBootloader(nullptr, nullptr);
 }
 
 bool DiskModule::validate(InstallContext* context, QString* errorMessage) {
@@ -1388,7 +1622,7 @@ bool DiskModule::validate(InstallContext* context, QString* errorMessage) {
     }
 
     const BlockDiskInfo& disk = m_disks[idx];
-    if (disk.isHostSystemDisk) {
+    if (isDiskBlocked(disk)) {
         if (errorMessage) {
             *errorMessage = QStringLiteral("No puede seleccionar el disco donde se ejecuta el sistema anfitrión (%1).").arg(disk.path);
         }
@@ -1402,6 +1636,14 @@ bool DiskModule::validate(InstallContext* context, QString* errorMessage) {
         return false;
     }
 
+    QString bootReason;
+    if (!validateBootloader(&bootReason, nullptr)) {
+        if (errorMessage) {
+            *errorMessage = bootReason;
+        }
+        return false;
+    }
+
     context->targetDisk = disk.path;
     context->autoPartition = m_autoModeCheck->isChecked();
     context->partitionTableType = context->isUefi ? QStringLiteral("gpt") : QStringLiteral("msdos");
@@ -1409,6 +1651,7 @@ bool DiskModule::validate(InstallContext* context, QString* errorMessage) {
     context->rootPartition.clear();
     context->swapPartition.clear();
     context->partitionPlan.clear();
+    context->bootloader = selectedBootloaderId();
 
     if (context->autoPartition) {
         context->rootFilesystem = m_autoFsCombo->currentData().toString();
@@ -1424,49 +1667,48 @@ bool DiskModule::validate(InstallContext* context, QString* errorMessage) {
                 context->swapPartition = p.devicePath;
             }
         }
-        return true;
-    }
-
-    // Modo avanzado
-    QString reason;
-    if (!validateAdvancedPlan(&reason)) {
-        if (errorMessage) {
-            *errorMessage = reason;
-        }
-        return false;
-    }
-
-    context->partitionTableType = m_workingTableType;
-    context->createSwap = false;
-
-    for (const WorkingPartitionItem& item : m_workingItems) {
-        if (item.isFreeSpace) {
-            continue;
+    } else {
+        QString reason;
+        if (!validateAdvancedPlan(&reason)) {
+            if (errorMessage) {
+                *errorMessage = reason;
+            }
+            return false;
         }
 
-        PlannedPartition op;
-        op.devicePath = item.devicePath;
-        op.action = item.action;
-        op.fsType = item.fsType;
-        op.mountPoint = item.mountPoint;
-        op.sizeBytes = item.sizeBytes;
-        op.format = item.format;
-        context->partitionPlan.append(op);
+        context->partitionTableType = m_workingTableType;
+        context->createSwap = false;
 
-        if (item.action == QStringLiteral("delete")) {
-            continue;
-        }
-        if (item.mountPoint == QStringLiteral("/boot/efi")) {
-            context->efiPartition = item.devicePath;
-        } else if (item.mountPoint == QStringLiteral("/")) {
-            context->rootPartition = item.devicePath;
-            context->rootFilesystem = item.fsType;
-        } else if (item.fsType == QStringLiteral("swap") || item.mountPoint == QStringLiteral("[swap]")) {
-            context->swapPartition = item.devicePath;
-            context->createSwap = true;
+        for (const WorkingPartitionItem& item : m_workingItems) {
+            if (item.isFreeSpace) {
+                continue;
+            }
+
+            PlannedPartition op;
+            op.devicePath = item.devicePath;
+            op.action = item.action;
+            op.fsType = item.fsType;
+            op.mountPoint = item.mountPoint;
+            op.sizeBytes = item.sizeBytes;
+            op.format = item.format;
+            context->partitionPlan.append(op);
+
+            if (item.action == QStringLiteral("delete")) {
+                continue;
+            }
+            if (item.mountPoint == QStringLiteral("/boot/efi")) {
+                context->efiPartition = item.devicePath;
+            } else if (item.mountPoint == QStringLiteral("/")) {
+                context->rootPartition = item.devicePath;
+                context->rootFilesystem = item.fsType;
+            } else if (item.fsType == QStringLiteral("swap") || item.mountPoint == QStringLiteral("[swap]")) {
+                context->swapPartition = item.devicePath;
+                context->createSwap = true;
+            }
         }
     }
 
+    context->bootloaderTarget = context->isUefi ? context->efiPartition : context->targetDisk;
     return true;
 }
 

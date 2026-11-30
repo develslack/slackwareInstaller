@@ -38,10 +38,12 @@ SOURCES += \
     src/main.cpp \
     src/ui/MainWindow.cpp \
     src/ui/SplashProbeWidget.cpp \
+    src/ui/ProfileIcons.cpp \
     #src/ui/StepSidebar.cpp \
     src/core/InstallContext.cpp \
     src/core/DisplayManager.cpp \
     src/core/MirrorClient.cpp \
+    src/core/PackageEngine.cpp \
     src/core/ConfigStorage.cpp \
     #src/core/HardwareProbe.cpp \
     #src/core/ProcessRunner.cpp \
@@ -51,6 +53,7 @@ SOURCES += \
     src/modules/NetworkModule.cpp \
     src/modules/UserModule.cpp \
     src/modules/DiskModule.cpp \
+    src/modules/ProfileModule.cpp \
     src/modules/SummaryModule.cpp
     #src/modules/NetworkModule.cpp \
     #src/modules/DiskModule.cpp \
@@ -62,11 +65,13 @@ SOURCES += \
 HEADERS += \
     src/ui/MainWindow.h \
     src/ui/SplashProbeWidget.h \
+    src/ui/ProfileIcons.h \
     src/core/PackageTypes.h \
     src/core/MirrorClient.h \
     #src/ui/StepSidebar.h \
     src/core/InstallContext.h \
     src/core/DisplayManager.h \
+    src/core/PackageEngine.h \
     src/core/ConfigStorage.h \
     #src/core/HardwareProbe.h \
     #src/core/ProcessRunner.h \
@@ -77,6 +82,7 @@ HEADERS += \
     src/modules/NetworkModule.h \
     src/modules/UserModule.h \
     src/modules/DiskModule.h \
+    src/modules/ProfileModule.h \
     src/modules/SummaryModule.h
     #src/modules/NetworkModule.h \
     #src/modules/DiskModule.h \
