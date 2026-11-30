@@ -82,20 +82,26 @@ void SummaryModule::onEnter(InstallContext* context) {
 
     const bool hasLocale = !context->language.isEmpty() && !context->keymap.isEmpty();
     const bool hasRepo = !context->mirrorUrl.isEmpty() && !context->packageCatalog.isEmpty();
-    const bool hasDisk = !context->detectedDisks.isEmpty();
+    const bool hasDisk = !context->targetDisk.isEmpty() && !context->rootPartition.isEmpty();
     const bool hasUser = !context->rootPassword.isEmpty() &&
                          !context->username.isEmpty() &&
                          !context->userPassword.isEmpty();
 
     m_allStepsVerified = hasLocale && hasRepo && hasDisk && hasUser;
 
-    const QString diskSummary = context->targetDisk.isEmpty()
-                                    ? QStringLiteral("%1 (pendiente de módulo de discos)")
-                                          .arg(context->detectedDisks.join(QStringLiteral(", ")))
-                                    : QStringLiteral("%1 (%2, FS: %3)")
-                                          .arg(context->targetDisk,
-                                               context->autoPartition ? QStringLiteral("Automático") : QStringLiteral("Manual"),
-                                               context->rootFilesystem);
+    QStringList partDetails;
+    if (!context->efiPartition.isEmpty()) {
+        partDetails << QStringLiteral("EFI: %1").arg(context->efiPartition);
+    }
+    partDetails << QStringLiteral("/: %1 (%2)").arg(context->rootPartition, context->rootFilesystem);
+    if (!context->swapPartition.isEmpty()) {
+        partDetails << QStringLiteral("Swap: %1").arg(context->swapPartition);
+    }
+
+    const QString diskSummary = QStringLiteral("%1 [%2] — %3")
+                                    .arg(context->targetDisk,
+                                         context->autoPartition ? QStringLiteral("Automático") : QStringLiteral("Manual"),
+                                         partDetails.join(QStringLiteral(" | ")));
 
     const QStringList series = context->selectedSeries.isEmpty()
                                    ? context->defaultSeriesForProfile()

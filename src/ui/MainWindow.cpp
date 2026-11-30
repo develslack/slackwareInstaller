@@ -6,6 +6,7 @@
 #include "modules/SummaryModule.h"
 #include "modules/WelcomeModule.h"
 #include "modules/UserModule.h"
+#include "modules/DiskModule.h"
 
 #include <QApplication>
 #include <QFrame>
@@ -28,7 +29,7 @@ MainWindow::MainWindow(QWidget* parent)
     registerModule(new WelcomeModule(this));
     registerModule(new NetworkModule(this));
     // Siguientes módulos a integrar antes del resumen:
-    // registerModule(new DiskModule(this));
+    registerModule(new DiskModule(this));
     // registerModule(new ProfileModule(this));
     registerModule(new UserModule(this));
     registerModule(new SummaryModule(this));
@@ -326,6 +327,21 @@ void MainWindow::applyTheme(double uiScale) {
     const int btnPadH = qRound(20 * uiScale);
 
     const QString qss = QStringLiteral(R"(
+
+        QTableWidget {
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            gridline-color: #e2e8f0;
+        }
+        QHeaderView::section {
+            background-color: #f1f5f9;
+            color: #0f172a;
+            font-weight: bold;
+            padding: 6px 8px;
+            border: none;
+            border-bottom: 1px solid #cbd5e1;
+        }
         QMainWindow, QWidget {
             background-color: #f4f6f9;
             color: #1e293b;
@@ -406,6 +422,21 @@ void MainWindow::applyTheme(double uiScale) {
             background-color: #f1f5f9;
             color: #94a3b8;
         }
+        QCheckBox {
+            spacing: 8px;
+            color: #1e293b;
+        }
+        QCheckBox::indicator {
+            width: 17px;
+            height: 17px;
+            border: 1px solid #94a3b8;
+            border-radius: 4px;
+            background-color: #ffffff;
+        }
+        QCheckBox::indicator:checked {
+            background-color: #2563eb;
+            border-color: #2563eb;
+        }
         QComboBox:focus {
             border-color: #2563eb;
         }
@@ -455,6 +486,7 @@ void MainWindow::applyTheme(double uiScale) {
             padding: 10px 24px;
             font-weight: 600;
         }
+
     )").arg(baseFont).arg(brandFont).arg(titleFont).arg(sectionFont).arg(btnPadV).arg(btnPadH);
 
     setStyleSheet(qss);

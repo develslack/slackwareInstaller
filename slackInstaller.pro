@@ -50,6 +50,7 @@ SOURCES += \
     src/modules/WelcomeModule.cpp \
     src/modules/NetworkModule.cpp \
     src/modules/UserModule.cpp \
+    src/modules/DiskModule.cpp \
     src/modules/SummaryModule.cpp
     #src/modules/NetworkModule.cpp \
     #src/modules/DiskModule.cpp \
@@ -75,6 +76,7 @@ HEADERS += \
     src/modules/WelcomeModule.h \
     src/modules/NetworkModule.h \
     src/modules/UserModule.h \
+    src/modules/DiskModule.h \
     src/modules/SummaryModule.h
     #src/modules/NetworkModule.h \
     #src/modules/DiskModule.h \

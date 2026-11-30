@@ -3,12 +3,22 @@
 #include <QString>
 #include <QStringList>
 #include <QVector>
+#include <QtGlobal>
 #include "PackageTypes.h"
 
 enum class SystemProfile {
     Workstation,
     Server,
     PowerStation
+};
+
+struct PlannedPartition {
+    QString devicePath;     // Ej: "/dev/sdb1"
+    QString action;         // "create", "format", "resize", "keep", "delete"
+    QString fsType;         // Ej: "ext4", "btrfs", "xfs", "reiserfs", "vfat", "swap"
+    QString mountPoint;     // Ej: "/", "/boot/efi", "/home", "[swap]", ""
+    qint64 sizeBytes = 0;
+    bool format = true;
 };
 
 struct InstallContext {
@@ -42,12 +52,14 @@ struct InstallContext {
 
     // 4. Almacenamiento
     QString targetDisk;
+    QString partitionTableType = QStringLiteral("gpt"); // "gpt" (UEFI) o "msdos" (MBR/Legacy)
     bool autoPartition = true;
     QString rootFilesystem = QStringLiteral("ext4");
     bool createSwap = true;
     QString efiPartition;
     QString rootPartition;
     QString swapPartition;
+    QVector<PlannedPartition> partitionPlan;
 
     // 5. Perfil y paquetes
     SystemProfile profile = SystemProfile::Workstation;

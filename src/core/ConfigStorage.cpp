@@ -78,7 +78,7 @@ QString ConfigStorage::serializeToConf(const InstallContext& context, int comple
     out << "# ============================================================================\n\n";
 
     out << "[Hardware]\n";
-    out << "FIRMWARE_MODE=" << (context.isUefi ? "UEFI" : "BIOS") << "\n";
+    out << "FIRMWARE_MODE=" << (context.isUefi ? "UEFI" : "LEGACY_BIOS_MBR") << "\n";
     out << "DISPLAY_BACKEND=" << context.displayBackend << "\n";
     out << "SCREEN_RESOLUTION=" << context.screenResolution << "\n";
     out << "RESOLUTION_RANGE=" << context.minResolution << ".." << context.maxResolution << "\n";
@@ -103,12 +103,26 @@ QString ConfigStorage::serializeToConf(const InstallContext& context, int comple
 
     out << "[Storage]\n";
     out << "TARGET_DISK=" << context.targetDisk << "\n";
-    out << "PARTITION_MODE=" << (context.autoPartition ? "AUTO" : "MANUAL") << "\n";
+    out << "PARTITION_TABLE=" << context.partitionTableType << "\n";
+    out << "PARTITION_MODE=" << (context.autoPartition ? "AUTO" : "ADVANCED") << "\n";
     out << "ROOT_FILESYSTEM=" << context.rootFilesystem << "\n";
     out << "CREATE_SWAP=" << (context.createSwap ? "yes" : "no") << "\n";
     out << "EFI_PARTITION=" << context.efiPartition << "\n";
     out << "ROOT_PARTITION=" << context.rootPartition << "\n";
-    out << "SWAP_PARTITION=" << context.swapPartition << "\n\n";
+    out << "SWAP_PARTITION=" << context.swapPartition << "\n";
+    out << "PARTITION_OPERATIONS_COUNT=" << context.partitionPlan.size() << "\n";
+    for (int i = 0; i < context.partitionPlan.size(); ++i) {
+        const PlannedPartition& p = context.partitionPlan[i];
+        const qint64 sizeMiB = p.sizeBytes / (1024LL * 1024LL);
+        out << "PART_OP_" << (i + 1) << "="
+            << p.devicePath << "|"
+            << p.action << "|"
+            << p.fsType << "|"
+            << (p.mountPoint.isEmpty() ? QStringLiteral("none") : p.mountPoint) << "|"
+            << sizeMiB << "MiB|"
+            << (p.format ? "format" : "keep_data") << "\n";
+    }
+    out << "\n";
 
     out << "[Packages]\n";
     out << "SYSTEM_PROFILE=" << context.profileDisplayName() << "\n";
